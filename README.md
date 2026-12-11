@@ -120,6 +120,28 @@ git commit -m "docs: add setup instructions"
 
 ```text
 src/
+  config/
+    database.ts      # Cấu hình ứng dụng và kết nối cơ sở dữ liệu
+  controller/
+    index.ts         # Nhận request, gọi service và trả response
+  error/
+    index.ts         # Định nghĩa và xử lý lỗi chung
+  log/
+    index.ts         # Cấu hình và hàm ghi log
+  middleware/
+    index.ts         # Xác thực, kiểm tra dữ liệu và bắt lỗi
+  models/
+    index.ts         # Mô hình và schema dữ liệu
+  repo/
+    index.ts         # Truy vấn và thao tác cơ sở dữ liệu
+  routes/
+    index.ts         # Khai báo endpoint và ánh xạ đến controller
+  service/
+    index.ts         # Xử lý nghiệp vụ
+  types/
+    index.ts         # Type và interface TypeScript dùng chung
+  utils/
+    index.ts         # Hàm tiện ích dùng chung
   server.ts          # Khởi tạo Express và route GET /status
 .husky/              # Git hooks
 package.json         # Dependency và npm scripts
@@ -127,6 +149,10 @@ package-lock.json    # Phiên bản dependency đã khóa
 tsconfig.json        # Cấu hình TypeScript
 dist/                # JavaScript được tạo sau khi build, không commit
 ```
+
+Git chỉ theo dõi file, không lưu thư mục rỗng. Mỗi thư mục chưa có mã nguồn có một
+file `index.ts` chứa một dòng comment mô tả chức năng để giữ cấu trúc khi commit và
+push. Có thể thay thế hoặc xóa file giữ chỗ này khi thư mục đã có mã nguồn thực tế.
 
 Khi thêm import giữa các file TypeScript nội bộ, dùng đuôi `.js` để phù hợp với
 ES Modules và cấu hình `NodeNext`, ví dụ `import router from './routes/status.js'`.
