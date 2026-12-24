@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
-const projectRoot = resolve(currentDir, '..');
+const projectRoot = resolve(currentDir, '..', '..');
 
 const WORKFLOWS_DIR = resolve(projectRoot, 'storage', 'workflows');
 
