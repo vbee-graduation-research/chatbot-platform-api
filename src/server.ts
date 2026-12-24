@@ -1,6 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { randomUUID } from 'node:crypto';
 
 import { createWorkflow, getWorkflow, isRecord, updateWorkflow } from './workflow.service.js';
+import { executeWorkflow } from './runtime.client.js';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -119,6 +121,68 @@ app.put('/api/v1/workflows/:wid', async (req: Request, res: Response) => {
 
     throw error;
   }
+});
+
+const runtimeErrorStatus = {
+  INVALID_WORKFLOW: 422,
+  INVALID_RUNTIME_RESPONSE: 502,
+  RUNTIME_UNAVAILABLE: 503,
+  RUNTIME_TIMEOUT: 504,
+} as const;
+
+app.post('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
+  const body: unknown = req.body;
+
+  if (!isRecord(body) || typeof body.message !== 'string' || !body.message.trim()) {
+    return res.status(422).json({
+      error: 'INVALID_MESSAGE',
+      message: 'message phải là chuỗi có nội dung.',
+    });
+  }
+
+  const { message, revision } = body;
+
+  if (
+    revision !== undefined &&
+    (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1)
+  ) {
+    return res.status(422).json({
+      error: 'INVALID_REVISION',
+      message: 'revision phải là số nguyên lớn hơn hoặc bằng 1.',
+    });
+  }
+
+  const workflow = await getWorkflow(String(req.params.wid), revision);
+
+  if (!workflow) {
+    return res.status(404).json({
+      error: 'WORKFLOW_NOT_FOUND',
+      message: 'Không tìm thấy workflow hoặc phiên bản được yêu cầu.',
+    });
+  }
+
+  const runId = randomUUID();
+  const execution = await executeWorkflow({
+    run_id: runId,
+    config: { title: workflow.title, graph: workflow.graph },
+    message,
+  });
+
+  if (!execution.ok) {
+    const statusCode = runtimeErrorStatus[execution.error];
+
+    if (statusCode === 422) {
+      return res.status(422).json({ error: execution.error });
+    }
+
+    return res.status(statusCode).json({ run_id: runId, error: execution.error });
+  }
+
+  return res.status(201).json({
+    run_id: runId,
+    revision: workflow.revision,
+    ...execution.data,
+  });
 });
 
 // xử lý lỗi JSON không hợp lệ và các lỗi ngoài dự kiến

@@ -96,17 +96,32 @@ export async function getLatestRevision(workflowId: string): Promise<number | nu
   return Math.max(...revisions);
 }
 
-export async function getWorkflow(workflowId: string): Promise<Workflow | null> {
-  const revision = await getLatestRevision(workflowId);
+export async function getWorkflow(
+  workflowId: string,
+  requestedRevision?: number,
+): Promise<Workflow | null> {
+  const workflowIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!workflowIdPattern.test(workflowId)) {
+    return null;
+  }
+
+  const revision = requestedRevision ?? (await getLatestRevision(workflowId));
 
   if (revision === null) {
     return null;
   }
 
-  const filePath = getVersionPath(workflowId, revision);
-  const content = await readFile(filePath, 'utf-8');
+  try {
+    const content = await readFile(getVersionPath(workflowId, revision), 'utf-8');
+    return JSON.parse(content) as Workflow;
+  } catch (error) {
+    if (isRecord(error) && error.code === 'ENOENT') {
+      return null;
+    }
 
-  return JSON.parse(content) as Workflow;
+    throw error;
+  }
 }
 
 export async function updateWorkflow(
