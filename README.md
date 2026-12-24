@@ -99,18 +99,21 @@ Increment này thêm kết nối và schema MVP gồm `app.workflows`,
 API workflow mặc định vẫn lưu file tại `storage/workflows`. Service đã có contract
 repository và chọn backend qua `WORKFLOW_STORAGE=file|postgres`.
 
-Trạng thái increment này: PostgreSQL là stub, trả `501 WORKFLOW_STORAGE_NOT_IMPLEMENTED`
-cho thao tác chưa triển khai; không ghi DB, không tự fallback sang file. Chỉ chọn
+Trạng thái increment này: PostgreSQL đã đọc được snapshot mới nhất hoặc version
+chỉ định. Tạo/cập nhật còn là stub trả `501 WORKFLOW_STORAGE_NOT_IMPLEMENTED`;
+không ghi DB, không tự fallback sang file. Chỉ chọn
 `postgres` trên môi trường development để kiểm thử contract. Giá trị cấu hình sai
 làm API dừng khởi động. Backend file giữ nguyên hành vi hiện tại.
 
-TODO theo thứ tự: `PG-READ` đọc snapshot/version và 404; `PG-CREATE` tạo workflow/v1
+TODO theo thứ tự: `PG-CREATE` tạo workflow/v1
 atomic và kiểm thử restart; `PG-UPDATE` cập nhật revision trong transaction và kiểm
 thử hai PUT đồng thời trả 200/409. TODO nằm ngay trong repository stub.
 
 Kiểm thử increment: chạy API với `WORKFLOW_STORAGE=file`, tạo/mở/cập nhật workflow;
-đổi sang `postgres`, gửi POST hoặc GET với UUID hợp lệ phải nhận 501. Body sai trả
-422, UUID sai định dạng trả 404. Không xem stub là chức năng persistence hoàn chỉnh.
+đổi sang `postgres`, GET workflow có sẵn trả đúng graph, thiếu ID/version trả 404.
+POST/PUT hợp lệ vẫn trả 501. Body sai trả 422, UUID sai định dạng trả 404.
+Kiểm thử đọc version cũ qua repository và kiểm tra payload runtime với revision đó.
+Không xem stub là chức năng persistence hoàn chỉnh.
 
 ### Cấu hình project development
 
