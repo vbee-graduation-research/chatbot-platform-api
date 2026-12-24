@@ -89,12 +89,13 @@ app.put('/api/v1/workflows/:wid', async (req: Request, res: Response) => {
 
   if (
     !isRecord(req.body) ||
-    !Number.isInteger(req.body.revision) ||
-    (req.body.revision as number) < 1
+    !Number.isSafeInteger(req.body.revision) ||
+    (req.body.revision as number) < 1 ||
+    (req.body.revision as number) >= 2_147_483_647
   ) {
     return res.status(422).json({
       error: 'INVALID_REVISION',
-      message: 'revision phải là số nguyên lớn hơn hoặc bằng 1.',
+      message: 'revision phải là số nguyên từ 1 đến 2147483646.',
     });
   }
 
@@ -149,11 +150,14 @@ app.post('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
 
   if (
     revision !== undefined &&
-    (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1)
+    (typeof revision !== 'number' ||
+      !Number.isSafeInteger(revision) ||
+      revision < 1 ||
+      revision > 2_147_483_647)
   ) {
     return res.status(422).json({
       error: 'INVALID_REVISION',
-      message: 'revision phải là số nguyên lớn hơn hoặc bằng 1.',
+      message: 'revision phải là số nguyên từ 1 đến 2147483647.',
     });
   }
 
@@ -192,6 +196,11 @@ app.post('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
 
 // xử lý lỗi JSON không hợp lệ và các lỗi ngoài dự kiến
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  // TODO(PG-UPDATE): Remove this stub response once all PostgreSQL operations are implemented.
+  if (isRecord(error) && error.code === 'WORKFLOW_STORAGE_NOT_IMPLEMENTED') {
+    return res.status(501).json({ error: 'WORKFLOW_STORAGE_NOT_IMPLEMENTED' });
+  }
+
   if (
     error instanceof SyntaxError &&
     isRecord(error) &&
