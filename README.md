@@ -120,13 +120,48 @@ git commit -m "docs: add setup instructions"
 
 ```text
 src/
-  server.ts          # Khởi tạo Express và route GET /status
+  config/
+    database.ts      # Giữ chỗ cho cấu hình và kết nối cơ sở dữ liệu
+  controller/
+    index.ts         # Nhận request, gọi service và trả response
+  error/
+    index.ts         # Định nghĩa và xử lý lỗi chung
+  log/
+    index.ts         # Cấu hình và hàm ghi log
+  middleware/
+    index.ts         # Xác thực, kiểm tra dữ liệu và bắt lỗi
+  models/
+    index.ts         # Mô hình và schema dữ liệu
+  repo/
+    index.ts         # Truy vấn và thao tác cơ sở dữ liệu
+  routes/
+    index.ts         # Khai báo endpoint và ánh xạ đến controller
+  service/
+    index.ts         # Xử lý nghiệp vụ
+  types/
+    index.ts         # Type và interface TypeScript dùng chung
+  utils/
+    index.ts         # Hàm tiện ích dùng chung
+  runtime.client.ts  # Gọi Runtime bên ngoài để thực thi workflow
+  workflow.service.ts # Lưu và đọc các phiên bản workflow
+  server.ts          # Khởi tạo Express, route status và API workflow
+mock-runtime.mjs     # Runtime giả lập phục vụ kiểm thử local
 .husky/              # Git hooks
 package.json         # Dependency và npm scripts
 package-lock.json    # Phiên bản dependency đã khóa
 tsconfig.json        # Cấu hình TypeScript
 dist/                # JavaScript được tạo sau khi build, không commit
 ```
+
+Các thư mục trên hiện là cấu trúc giữ chỗ từ nhánh setup, chưa triển khai chức năng.
+Git không theo dõi thư mục rỗng nên mỗi thư mục có một file comment (`index.ts`,
+riêng `config` dùng `database.ts`). Thay thế hoặc xóa file giữ chỗ khi triển khai
+module tương ứng.
+
+API hiện tại vẫn chạy qua `server.ts`, `workflow.service.ts` và `runtime.client.ts`
+ở gốc `src`. Việc chuyển mã nguồn vào các tầng là một thay đổi refactor riêng.
+`runtime.client.ts` chỉ là client gọi dịch vụ ngoài; bot engine và worker build
+runtime/compiler không thuộc repository này.
 
 Khi thêm import giữa các file TypeScript nội bộ, dùng đuôi `.js` để phù hợp với
 ES Modules và cấu hình `NodeNext`, ví dụ `import router from './routes/status.js'`.
