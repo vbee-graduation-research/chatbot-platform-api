@@ -1,0 +1,98 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["app"]
+}
+
+model Workflow {
+  id              String            @id @default(uuid()) @db.Uuid
+  title           String
+  currentRevision Int               @default(1) @map("current_revision")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  versions        WorkflowVersion[]
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@map("workflows")
+  @@schema("app")
+}
+
+model WorkflowVersion {
+  id         String        @id @default(uuid()) @db.Uuid
+  workflowId String        @map("workflow_id") @db.Uuid
+  revision   Int
+  config     Json          @db.JsonB
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  workflow   Workflow      @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  runs       WorkflowRun[]
+
+  @@unique([workflowId, revision])
+  @@map("workflow_versions")
+  @@schema("app")
+}
+
+enum RunStatus {
+  running
+  succeeded
+  failed
+
+  @@map("run_status")
+  @@schema("app")
+}
+
+model WorkflowRun {
+  // The API creates this ID before sending the single execution request.
+  id              String          @id @default(uuid()) @db.Uuid
+  workflowId      String          @map("workflow_id") @db.Uuid
+  revision        Int
+  status          RunStatus       @default(running)
+  input           Json            @db.JsonB
+  output          Json?           @db.JsonB
+  error           Json?           @db.JsonB
+  trace           Json            @default("[]") @db.JsonB
+  startedAt       DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt      DateTime?       @map("finished_at") @db.Timestamptz(3)
+  workflowVersion WorkflowVersion @relation(fields: [workflowId, revision], references: [workflowId, revision], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([workflowId, startedAt(sort: Desc), id(sort: Desc)])
+  @@index([workflowId, status])
+  @@index([workflowId, revision])
+  @@map("workflow_runs")
+  @@schema("app")
+}
+
+model NodeType {
+  id            String   @id @default(uuid()) @db.Uuid
+  type          String
+  version       Int      @default(1)
+  name          String
+  configSchema  Json     @map("config_schema") @db.JsonB
+  defaultConfig Json     @default("{}") @map("default_config") @db.JsonB
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([type, version])
+  @@map("node_types")
+  @@schema("app")
+}
+
+model AllowedModel {
+  // Stable public identifier agreed with the compiler/runtime; never an API key.
+  id        String   @id
+  provider  String
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("models")
+  @@schema("app")
+}
