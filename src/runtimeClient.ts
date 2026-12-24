@@ -1,4 +1,4 @@
-import { isRecord, type Workflow } from './workflow.service.js';
+import { isRecord, type Workflow } from './service/workflowService.js';
 
 type ExecuteInput = {
   run_id: string;

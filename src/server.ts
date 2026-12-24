@@ -1,8 +1,13 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
 
-import { createWorkflow, getWorkflow, isRecord, updateWorkflow } from './workflow.service.js';
-import { executeWorkflow } from './runtime.client.js';
+import {
+  createWorkflow,
+  getWorkflow,
+  isRecord,
+  updateWorkflow,
+} from './service/workflowService.js';
+import { executeWorkflow } from './runtimeClient.js';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);

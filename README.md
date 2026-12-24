@@ -137,15 +137,13 @@ src/
   routes/
     index.ts         # Khai báo endpoint và ánh xạ đến controller
   service/
-    index.ts         # Xử lý nghiệp vụ
+    workflowService.ts # Lưu và đọc các phiên bản workflow
   types/
     index.ts         # Type và interface TypeScript dùng chung
   utils/
     index.ts         # Hàm tiện ích dùng chung
-  runtime.client.ts  # Gọi Runtime bên ngoài để thực thi workflow
-  workflow.service.ts # Lưu và đọc các phiên bản workflow
+  runtimeClient.ts   # Gọi Runtime bên ngoài để thực thi workflow
   server.ts          # Khởi tạo Express, route status và API workflow
-mock-runtime.mjs     # Runtime giả lập phục vụ kiểm thử local
 .husky/              # Git hooks
 package.json         # Dependency và npm scripts
 package-lock.json    # Phiên bản dependency đã khóa
@@ -153,15 +151,20 @@ tsconfig.json        # Cấu hình TypeScript
 dist/                # JavaScript được tạo sau khi build, không commit
 ```
 
-Các thư mục trên hiện là cấu trúc giữ chỗ từ nhánh setup, chưa triển khai chức năng.
+Các thư mục ngoài `service` hiện là cấu trúc giữ chỗ từ nhánh setup, chưa triển khai chức năng.
 Git không theo dõi thư mục rỗng nên mỗi thư mục có một file comment (`index.ts`,
 riêng `config` dùng `database.ts`). Thay thế hoặc xóa file giữ chỗ khi triển khai
 module tương ứng.
 
-API hiện tại vẫn chạy qua `server.ts`, `workflow.service.ts` và `runtime.client.ts`
-ở gốc `src`. Việc chuyển mã nguồn vào các tầng là một thay đổi refactor riêng.
-`runtime.client.ts` chỉ là client gọi dịch vụ ngoài; bot engine và worker build
+API hiện tại chạy qua `src/server.ts`, `src/service/workflowService.ts` và
+`src/runtimeClient.ts`. Workflow vẫn được lưu tại `storage/workflows` ở gốc dự án,
+cả khi chạy TypeScript lẫn bản build trong `dist`.
+`runtimeClient.ts` chỉ là client gọi dịch vụ ngoài; bot engine và worker build
 runtime/compiler không thuộc repository này.
+
+File mã nguồn dùng camelCase, ví dụ `workflowService.ts` và `runtimeClient.ts`.
+Các file cấu hình giữ tên theo quy ước của công cụ, chẳng hạn
+`eslint.config.js` và `commitlint.config.js`.
 
 Khi thêm import giữa các file TypeScript nội bộ, dùng đuôi `.js` để phù hợp với
 ES Modules và cấu hình `NodeNext`, ví dụ `import router from './routes/status.js'`.
