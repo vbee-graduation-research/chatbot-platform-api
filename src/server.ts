@@ -62,6 +62,52 @@ app.post('/api/v1/workflows', async (req: Request, res: Response) => {
   });
 });
 
+const positiveIntegerPattern = /^[1-9]\d*$/;
+const MAX_REVISION = 2_147_483_647;
+
+function parseRevisionQuery(raw: unknown): number | undefined | null {
+  if (raw === undefined) {
+    return undefined;
+  }
+
+  if (typeof raw !== 'string' || !positiveIntegerPattern.test(raw)) {
+    return null;
+  }
+
+  const revision = Number(raw);
+  if (!Number.isSafeInteger(revision) || revision > MAX_REVISION) {
+    return null;
+  }
+
+  return revision;
+}
+
+// A03 - xuất cấu hình workflow JSON (bản mới nhất hoặc theo revision)
+app.get('/api/v1/workflows/:wid/config', async (req: Request, res: Response) => {
+  const revision = parseRevisionQuery(req.query.revision);
+
+  if (revision === null) {
+    return res.status(422).json({
+      error: 'INVALID_REVISION',
+      message: 'revision phải là số nguyên từ 1 đến 2147483647.',
+    });
+  }
+
+  const workflow = await getWorkflow(String(req.params.wid), revision);
+
+  if (!workflow) {
+    return res.status(404).json({
+      error: 'WORKFLOW_NOT_FOUND',
+      message: 'Không tìm thấy workflow hoặc phiên bản được yêu cầu.',
+    });
+  }
+
+  return res.status(200).json({
+    title: workflow.title,
+    graph: workflow.graph,
+  });
+});
+
 // A01 - mở workflow mới nhất
 app.get('/api/v1/workflows/:wid', async (req: Request, res: Response) => {
   const workflow = await getWorkflow(String(req.params.wid));
