@@ -26,10 +26,9 @@ function toWorkflow(version: StoredVersion) {
   };
 }
 
-function unavailable(): never {
-  throw Object.assign(new Error('PostgreSQL workflow storage is not implemented yet.'), {
-    code: 'WORKFLOW_STORAGE_NOT_IMPLEMENTED',
-  });
+function toSnapshot(input: CreateWorkflowInput): Prisma.InputJsonObject {
+  // HTTP input has already been parsed as JSON and validated by the route.
+  return { title: input.title, graph: input.graph as Prisma.InputJsonObject };
 }
 
 export const getWorkflow: WorkflowRepository['getWorkflow'] = async (
@@ -52,11 +51,6 @@ export const getLatestRevision: WorkflowRepository['getLatestRevision'] = async 
   return workflow?.currentRevision ?? null;
 };
 
-function toSnapshot(input: CreateWorkflowInput): Prisma.InputJsonObject {
-  // HTTP input has already been parsed as JSON and validated by the route.
-  return { title: input.title, graph: input.graph as Prisma.InputJsonObject };
-}
-
 export const createWorkflow: WorkflowRepository['createWorkflow'] = async (input) => {
   const now = new Date();
   const workflow = await getDatabase().workflow.create({
@@ -71,5 +65,37 @@ export const createWorkflow: WorkflowRepository['createWorkflow'] = async (input
   return toWorkflow({ ...workflow.versions[0], workflow });
 };
 
-// TODO(PG-UPDATE): Compare revision and insert snapshot in one transaction; verify 409.
-export const updateWorkflow: WorkflowRepository['updateWorkflow'] = async () => unavailable();
+export const updateWorkflow: WorkflowRepository['updateWorkflow'] = async (workflowId, input) => {
+  const nextRevision = input.revision + 1;
+  const now = new Date();
+
+  return getDatabase().$transaction(async (tx) => {
+    const updated = await tx.workflow.updateMany({
+      where: { id: workflowId, currentRevision: input.revision },
+      data: { title: input.title, currentRevision: nextRevision, updatedAt: now },
+    });
+
+    if (updated.count === 0) {
+      const current = await tx.workflow.findUnique({
+        where: { id: workflowId },
+        select: { currentRevision: true },
+      });
+      if (!current) return null;
+      throw Object.assign(new Error('Workflow revision conflict'), {
+        statusCode: 409,
+        currentRevision: current.currentRevision,
+      });
+    }
+
+    const version = await tx.workflowVersion.create({
+      data: {
+        workflowId,
+        revision: nextRevision,
+        config: toSnapshot(input),
+        createdAt: now,
+      },
+      include: { workflow: { select: { createdAt: true } } },
+    });
+    return toWorkflow(version);
+  });
+};
