@@ -1,6 +1,6 @@
 import { getDatabase } from '../config/database.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { WorkflowRepository } from '../types/workflow.js';
+import type { CreateWorkflowInput, WorkflowRepository } from '../types/workflow.js';
 import { isRecord } from '../utils/isRecord.js';
 
 type StoredVersion = {
@@ -52,8 +52,24 @@ export const getLatestRevision: WorkflowRepository['getLatestRevision'] = async 
   return workflow?.currentRevision ?? null;
 };
 
-// TODO(PG-CREATE): Insert workflow and v1 atomically; verify rollback and restart.
-export const createWorkflow: WorkflowRepository['createWorkflow'] = async () => unavailable();
+function toSnapshot(input: CreateWorkflowInput): Prisma.InputJsonObject {
+  // HTTP input has already been parsed as JSON and validated by the route.
+  return { title: input.title, graph: input.graph as Prisma.InputJsonObject };
+}
+
+export const createWorkflow: WorkflowRepository['createWorkflow'] = async (input) => {
+  const now = new Date();
+  const workflow = await getDatabase().workflow.create({
+    data: {
+      title: input.title,
+      createdAt: now,
+      updatedAt: now,
+      versions: { create: { revision: 1, config: toSnapshot(input), createdAt: now } },
+    },
+    include: { versions: true },
+  });
+  return toWorkflow({ ...workflow.versions[0], workflow });
+};
 
 // TODO(PG-UPDATE): Compare revision and insert snapshot in one transaction; verify 409.
 export const updateWorkflow: WorkflowRepository['updateWorkflow'] = async () => unavailable();
