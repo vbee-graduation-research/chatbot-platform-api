@@ -192,6 +192,11 @@ app.post('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
 
 // xử lý lỗi JSON không hợp lệ và các lỗi ngoài dự kiến
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  // TODO(PG-UPDATE): Remove this response after all PostgreSQL operations are implemented.
+  if (isRecord(error) && error.code === 'WORKFLOW_STORAGE_NOT_IMPLEMENTED') {
+    return res.status(501).json({ error: 'WORKFLOW_STORAGE_NOT_IMPLEMENTED' });
+  }
+
   if (
     error instanceof SyntaxError &&
     isRecord(error) &&

@@ -70,8 +70,8 @@ $env:PORT = "3001"
 npm run dev
 ```
 
-Biến `PORT` áp dụng cho phiên terminal hiện tại. API lưu file hiện chưa đọc `.env`;
-các lệnh database bên dưới tự đọc `.env` tại thư mục gốc dự án.
+API và các lệnh database đọc `.env` tại thư mục gốc. Biến trong terminal được ưu tiên
+hơn `.env`. `build`, `typecheck` tự generate Prisma Client.
 
 ## Kiểm tra kiểu và build
 
@@ -96,8 +96,21 @@ Không cần kết nối database hoặc `.env` để generate, lint và build.
 
 Increment này thêm kết nối và schema MVP gồm `app.workflows`,
 `app.workflow_versions`, `app.workflow_runs`, `app.node_types`, `app.models`.
-API workflow vẫn lưu file tại `storage/workflows`; chưa chuyển dữ liệu cũ hoặc
-chuyển API sang PostgreSQL.
+API workflow mặc định vẫn lưu file tại `storage/workflows`. Service đã có contract
+repository và chọn backend qua `WORKFLOW_STORAGE=file|postgres`.
+
+Trạng thái increment này: PostgreSQL là stub, trả `501 WORKFLOW_STORAGE_NOT_IMPLEMENTED`
+cho thao tác chưa triển khai; không ghi DB, không tự fallback sang file. Chỉ chọn
+`postgres` trên môi trường development để kiểm thử contract. Giá trị cấu hình sai
+làm API dừng khởi động. Backend file giữ nguyên hành vi hiện tại.
+
+TODO theo thứ tự: `PG-READ` đọc snapshot/version và 404; `PG-CREATE` tạo workflow/v1
+atomic và kiểm thử restart; `PG-UPDATE` cập nhật revision trong transaction và kiểm
+thử hai PUT đồng thời trả 200/409. TODO nằm ngay trong repository stub.
+
+Kiểm thử increment: chạy API với `WORKFLOW_STORAGE=file`, tạo/mở/cập nhật workflow;
+đổi sang `postgres`, gửi POST hoặc GET với UUID hợp lệ phải nhận 501. Body sai trả
+422, UUID sai định dạng trả 404. Không xem stub là chức năng persistence hoàn chỉnh.
 
 ### Cấu hình project development
 
@@ -309,15 +322,16 @@ src/
   models/
     index.ts         # Mô hình và schema dữ liệu
   repo/
-    index.ts         # Truy vấn và thao tác cơ sở dữ liệu
+    fileWorkflowRepository.ts # File snapshot storage
+    postgresWorkflowRepository.ts # PostgreSQL stub
   routes/
     index.ts         # Khai báo endpoint và ánh xạ đến controller
   service/
     workflowService.ts # Lưu và đọc các phiên bản workflow
   types/
-    index.ts         # Type và interface TypeScript dùng chung
+    workflow.ts      # Workflow and repository contract
   utils/
-    index.ts         # Hàm tiện ích dùng chung
+    isRecord.ts      # Object guard
   runtimeClient.ts   # Gọi Runtime bên ngoài để thực thi workflow
   server.ts          # Khởi tạo Express, route status và API workflow
 .husky/              # Git hooks
@@ -329,8 +343,7 @@ tsconfig.json        # Cấu hình TypeScript
 dist/                # JavaScript được tạo sau khi build, không commit
 ```
 
-Các thư mục `controller`, `error`, `log`, `middleware`, `models`, `repo`, `routes`,
-`types`, `utils` hiện giữ chỗ bằng `index.ts`. Thay thế hoặc xóa file giữ chỗ khi
+Các thư mục `controller`, `error`, `log`, `middleware`, `models`, `routes` hiện giữ chỗ bằng `index.ts`. Thay thế hoặc xóa file giữ chỗ khi
 triển khai module tương ứng.
 
 API hiện tại chạy qua `src/server.ts`, `src/service/workflowService.ts` và
