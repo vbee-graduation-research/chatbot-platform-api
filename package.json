@@ -9,7 +9,7 @@
   },
   "scripts": {
     "prepare": "husky",
-    "dev": "tsx watch src/server.ts",
+    "dev": "prisma generate && tsx watch src/server.ts",
     "build": "prisma generate && tsc --noEmitOnError",
     "start": "node dist/server.js",
     "typecheck": "prisma generate && tsc --noEmit",

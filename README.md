@@ -71,7 +71,7 @@ npm run dev
 ```
 
 API và các lệnh database đọc `.env` tại thư mục gốc. Biến trong terminal được ưu tiên
-hơn `.env`. `build`, `typecheck` tự generate Prisma Client.
+hơn `.env`. `dev`, `build`, `typecheck` tự generate Prisma Client.
 
 ## Kiểm tra kiểu và build
 
@@ -99,18 +99,30 @@ Increment này thêm kết nối và schema MVP gồm `app.workflows`,
 API workflow mặc định vẫn lưu file tại `storage/workflows`. Service đã có contract
 repository và chọn backend qua `WORKFLOW_STORAGE=file|postgres`.
 
-Trạng thái increment này: PostgreSQL là stub, trả `501 WORKFLOW_STORAGE_NOT_IMPLEMENTED`
-cho thao tác chưa triển khai; không ghi DB, không tự fallback sang file. Chỉ chọn
-`postgres` trên môi trường development để kiểm thử contract. Giá trị cấu hình sai
-làm API dừng khởi động. Backend file giữ nguyên hành vi hiện tại.
+Trạng thái increment này: PostgreSQL đọc được snapshot mới nhất hoặc revision cụ thể
+qua repository. GET `/api/v1/workflows/:wid` trả snapshot mới nhất; không tìm thấy
+workflow trả 404. Snapshot giữ nguyên `{title, graph}`, kể cả tọa độ và dữ liệu mở rộng.
+Chưa có endpoint xuất config theo revision; không dùng `?revision=1` trên GET này
+để kiểm thử đọc bản cũ. Repository hỗ trợ revision cho luồng chạy workflow hiện có.
 
-TODO theo thứ tự: `PG-READ` đọc snapshot/version và 404; `PG-CREATE` tạo workflow/v1
-atomic và kiểm thử restart; `PG-UPDATE` cập nhật revision trong transaction và kiểm
-thử hai PUT đồng thời trả 200/409. TODO nằm ngay trong repository stub.
+Create/update PostgreSQL còn là stub, trả `501 WORKFLOW_STORAGE_NOT_IMPLEMENTED`;
+không tự fallback sang file. Chỉ chọn `postgres` trên môi trường development trong
+increment này. Giá trị cấu hình sai làm API dừng khởi động. Backend file giữ nguyên.
 
-Kiểm thử increment: chạy API với `WORKFLOW_STORAGE=file`, tạo/mở/cập nhật workflow;
-đổi sang `postgres`, gửi POST hoặc GET với UUID hợp lệ phải nhận 501. Body sai trả
-422, UUID sai định dạng trả 404. Không xem stub là chức năng persistence hoàn chỉnh.
+TODO tiếp theo: `PG-CREATE` tạo workflow/v1 atomic và kiểm thử restart; `PG-UPDATE`
+cập nhật revision trong transaction và kiểm thử hai PUT đồng thời trả 200/409.
+
+Kiểm thử bằng Postman trên DB development đã áp dụng migration và có dữ liệu thử:
+
+1. Đặt `WORKFLOW_STORAGE=postgres`, cấu hình `DATABASE_URL`, chạy `npm run dev`.
+2. GET `http://localhost:3000/api/v1/workflows/<UUID đã có>`: 200, đúng snapshot mới nhất.
+3. GET cùng endpoint với UUID không tồn tại: 404. UUID sai định dạng cũng trả 404.
+4. POST `/api/v1/workflows` với `{"title":"Test","graph":{}}`: 501 vì create chưa làm.
+5. PUT `/api/v1/workflows/<UUID đã có>` với `{"title":"Test","graph":{},"revision":1}`: 501.
+6. POST thiếu graph: 422. Chuyển lại `WORKFLOW_STORAGE=file` và restart để kiểm tra regression file.
+
+Chưa xem đây là persistence PostgreSQL hoàn chỉnh. Không dùng dữ liệu production
+để tạo fixture hoặc kiểm thử; không cần gọi runtime/model để xác minh repository.
 
 ### Cấu hình project development
 
