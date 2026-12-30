@@ -1,4 +1,5 @@
 import { isRecord, type Workflow } from './service/workflowService.js';
+import type { RuntimeExecutionResult } from './error/index.js';
 
 type ExecuteInput = {
   run_id: string;
@@ -6,22 +7,16 @@ type ExecuteInput = {
   message: string;
 };
 
-type RuntimeError =
-  'INVALID_WORKFLOW' | 'INVALID_RUNTIME_RESPONSE' | 'RUNTIME_UNAVAILABLE' | 'RUNTIME_TIMEOUT';
+type ExecuteData = {
+  status: 'succeeded' | 'failed';
+  output: unknown;
+  error: unknown;
+  trace: unknown[];
+};
 
-type ExecuteResult =
-  | {
-      ok: true;
-      data: {
-        status: string;
-        output: unknown;
-        error: unknown;
-        trace: unknown[];
-      };
-    }
-  | { ok: false; error: RuntimeError };
-
-export async function executeWorkflow(input: ExecuteInput): Promise<ExecuteResult> {
+export async function executeWorkflow(
+  input: ExecuteInput,
+): Promise<RuntimeExecutionResult<ExecuteData>> {
   const baseUrl = process.env.RUNTIME_BASE_URL;
   const token = process.env.RUNTIME_INTERNAL_TOKEN;
   const timeoutMs = Number(process.env.RUNTIME_TIMEOUT_MS ?? '100000');
@@ -85,7 +80,7 @@ export async function executeWorkflow(input: ExecuteInput): Promise<ExecuteResul
   if (
     !isRecord(body) ||
     body.run_id !== input.run_id ||
-    typeof body.status !== 'string' ||
+    (body.status !== 'succeeded' && body.status !== 'failed') ||
     !Array.isArray(body.trace)
   ) {
     return { ok: false, error: 'INVALID_RUNTIME_RESPONSE' };

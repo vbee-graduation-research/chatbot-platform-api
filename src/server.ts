@@ -8,6 +8,7 @@ import {
   updateWorkflow,
 } from './service/workflowService.js';
 import { executeWorkflow } from './runtimeClient.js';
+import { runtimeErrorStatus } from './error/index.js';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -174,13 +175,7 @@ app.put('/api/v1/workflows/:wid', async (req: Request, res: Response) => {
   }
 });
 
-const runtimeErrorStatus = {
-  INVALID_WORKFLOW: 422,
-  INVALID_RUNTIME_RESPONSE: 502,
-  RUNTIME_UNAVAILABLE: 503,
-  RUNTIME_TIMEOUT: 504,
-} as const;
-
+// A05 - Chạy workflow từ bản đã lưu
 app.post('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
   const body: unknown = req.body;
 
@@ -220,13 +215,10 @@ app.post('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
   });
 
   if (!execution.ok) {
-    const statusCode = runtimeErrorStatus[execution.error];
-
-    if (statusCode === 422) {
-      return res.status(422).json({ error: execution.error });
-    }
-
-    return res.status(statusCode).json({ run_id: runId, error: execution.error });
+    return res.status(runtimeErrorStatus[execution.error]).json({
+      run_id: runId,
+      error: execution.error,
+    });
   }
 
   return res.status(201).json({
