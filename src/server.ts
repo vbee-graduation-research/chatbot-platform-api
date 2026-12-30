@@ -8,7 +8,13 @@ import {
   updateWorkflow,
 } from './service/workflowService.js';
 import { executeWorkflow } from './runtimeClient.js';
+import { createRun, RunStatus } from './repo/runHistoryRepository.js';
 import { runtimeErrorStatus } from './error/index.js';
+import {
+  getRunHistory,
+  getWorkflowRunHistory,
+  parseRunLimit,
+} from './service/runHistoryService.js';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -208,24 +214,90 @@ app.post('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
   }
 
   const runId = randomUUID();
+  const startedAt = new Date();
+
   const execution = await executeWorkflow({
     run_id: runId,
     config: { title: workflow.title, graph: workflow.graph },
     message,
   });
 
-  if (!execution.ok) {
-    return res.status(runtimeErrorStatus[execution.error]).json({
-      run_id: runId,
+  const finishedAt = new Date();
+
+  if (!execution.ok && execution.error === 'INVALID_WORKFLOW') {
+    return res.status(422).json({
       error: execution.error,
     });
   }
 
-  return res.status(201).json({
-    run_id: runId,
+  const status =
+    execution.ok && execution.data.status === 'succeeded' ? RunStatus.succeeded : RunStatus.failed;
+
+  const error = execution.ok
+    ? execution.data.status === 'failed'
+      ? (execution.data.error ?? { code: 'EXECUTION_FAILED' })
+      : execution.data.error
+    : { code: execution.error };
+
+  const run = await createRun({
+    runId,
+    workflowId: workflow.id,
     revision: workflow.revision,
-    ...execution.data,
+    status,
+    message,
+    output: execution.ok ? execution.data.output : null,
+    error,
+    trace: execution.ok ? execution.data.trace : [],
+    startedAt,
+    finishedAt,
   });
+
+  if (!execution.ok) {
+    return res.status(runtimeErrorStatus[execution.error]).json({
+      run_id: run.run_id,
+      error: execution.error,
+    });
+  }
+
+  return res.status(201).json(run);
+});
+
+// API A06 - Lưu và tra cứu lịch sử chạy
+app.get('/api/v1/workflows/:wid/runs', async (req: Request, res: Response) => {
+  const workflowId = String(req.params.wid);
+  const workflow = await getWorkflow(workflowId);
+
+  if (!workflow) {
+    return res.status(404).json({
+      error: 'WORKFLOW_NOT_FOUND',
+      message: 'Không tìm thấy workflow.',
+    });
+  }
+
+  const limit = parseRunLimit(req.query.limit);
+
+  if (limit === null) {
+    return res.status(422).json({
+      error: 'INVALID_LIMIT',
+      message: 'limit phải là số nguyên từ 1 đến 100.',
+    });
+  }
+
+  const runs = await getWorkflowRunHistory(workflowId, limit);
+  return res.status(200).json({ runs });
+});
+
+app.get('/api/v1/runs/:rid', async (req: Request, res: Response) => {
+  const run = await getRunHistory(String(req.params.rid));
+
+  if (!run) {
+    return res.status(404).json({
+      error: 'RUN_NOT_FOUND',
+      message: 'Không tìm thấy lượt chạy.',
+    });
+  }
+
+  return res.status(200).json(run);
 });
 
 // xử lý lỗi JSON không hợp lệ và các lỗi ngoài dự kiến
